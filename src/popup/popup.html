@@ -2,17 +2,251 @@
 <html>
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Web Time Tracker</title>
   <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
     body {
-      width: 300px;
+      width: 350px;
+      min-height: 400px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #f8f9fa;
+      color: #333;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .header h2 {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .total-time {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .total-time .label {
+      font-size: 14px;
+      opacity: 0.9;
+    }
+
+    .total-time .time {
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .current-session {
       padding: 16px;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: white;
+      border-bottom: 1px solid #e9ecef;
+    }
+
+    .current-session h3 {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: #495057;
+    }
+
+    .session-info {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .session-info .domain {
+      font-size: 16px;
+      font-weight: 500;
+      color: #333;
+      word-break: break-all;
+    }
+
+    .session-info .duration {
+      font-size: 18px;
+      font-weight: 600;
+      color: #667eea;
+    }
+
+    .session-info .status {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 12px;
+      display: inline-block;
+      width: fit-content;
+    }
+
+    .status.active {
+      background: #d4edda;
+      color: #155724;
+    }
+
+    .status.inactive {
+      background: #fff3cd;
+      color: #856404;
+    }
+
+    .activity-note {
+      font-size: 11px;
+      color: #6c757d;
+      font-style: italic;
+      margin-top: 4px;
+    }
+
+    .no-tracking {
+      text-align: center;
+      color: #6c757d;
+      font-style: italic;
+      padding: 20px;
+    }
+
+    .top-domains {
+      padding: 16px;
+      background: white;
+    }
+
+    .top-domains h3 {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: #495057;
+    }
+
+    .domain-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .domain-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      background: #f8f9fa;
+      border-radius: 6px;
+    }
+
+    .domain-item .rank {
+      font-weight: 600;
+      color: #667eea;
+      min-width: 20px;
+    }
+
+    .domain-item .domain-name {
+      flex: 1;
+      font-size: 14px;
+      color: #333;
+      word-break: break-all;
+    }
+
+    .domain-item .domain-time {
+      font-size: 14px;
+      font-weight: 500;
+      color: #667eea;
+    }
+
+    .no-data {
+      text-align: center;
+      color: #6c757d;
+      font-style: italic;
+      padding: 20px;
+    }
+
+    .actions {
+      padding: 16px;
+      background: white;
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary {
+      background: #667eea;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #5a6fd8;
+    }
+
+    .btn-secondary {
+      background: #6c757d;
+      color: white;
+    }
+
+    .btn-secondary:hover {
+      background: #5a6268;
+    }
+
+    .error {
+      padding: 20px;
+      text-align: center;
+      background: white;
+    }
+
+    .error-icon {
+      font-size: 32px;
+      margin-bottom: 12px;
+    }
+
+    .error-message {
+      color: #dc3545;
+      margin-bottom: 16px;
+      font-weight: 500;
+    }
+
+    /* Loading state */
+    .loading {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 40px;
+      background: white;
+    }
+
+    .loading::after {
+      content: '';
+      width: 20px;
+      height: 20px;
+      border: 2px solid #f3f3f3;
+      border-top: 2px solid #667eea;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
     }
   </style>
 </head>
 <body>
-  <h1>Web Time Tracker</h1>
-  <div id="stats">Loading...</div>
-  <script src="popup.js"></script>
+  <div id="stats" class="loading"></div>
+  <script src="../dist/popup/popup.js"></script>
 </body>
 </html>

@@ -16,13 +16,13 @@
   ],
   
   "background": {
-    "service_worker": "src/background/service-worker.js"
+    "service_worker": "dist/background/service-worker.js"
   },
   
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["src/content/activity-detector.js"],
+      "js": ["dist/content/activity-detector.js"],
       "run_at": "document_idle"
     }
   ],
