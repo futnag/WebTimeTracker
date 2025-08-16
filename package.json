@@ -1,0 +1,24 @@
+{
+  "name": "web-time-tracker",
+  "version": "1.0.0",
+  "description": "Chrome extension for tracking time spent on websites",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "clean": "rm -rf dist",
+    "dev": "npm run clean && npm run build && npm run watch"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.246",
+    "typescript": "^5.2.2"
+  },
+  "dependencies": {},
+  "keywords": [
+    "chrome-extension",
+    "time-tracking",
+    "productivity",
+    "website-usage"
+  ],
+  "author": "Web Time Tracker Team",
+  "license": "MIT"
+}
