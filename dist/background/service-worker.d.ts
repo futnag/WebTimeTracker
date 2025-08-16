@@ -35,11 +35,27 @@ declare const STORAGE_KEYS: {
     readonly DAILY_PREFIX: "timetrack_daily_";
 };
 declare function getDailyStorageKey(date?: Date): string;
+declare class SimpleLimitManager {
+    private readonly STORAGE_KEY_LIMITS;
+    private readonly STORAGE_KEY_WARNINGS;
+    private readonly DEFAULT_WARNING_THRESHOLDS;
+    private warningsSentToday;
+    constructor();
+    checkDomainLimit(domain: string): Promise<void>;
+    private getDomainLimit;
+    private getCurrentDomainUsage;
+    private shouldSendWarning;
+    private sendLimitWarning;
+    private loadTodaysWarnings;
+    private saveTodaysWarnings;
+    resetDailyLimits(): Promise<void>;
+}
 declare class ServiceWorkerManager {
     private currentTab;
     private heartbeatAlarmName;
     private readonly HEARTBEAT_INTERVAL;
     private trackingStartTime;
+    private limitManager;
     constructor();
     private setupEventListeners;
     private handleTabSwitch;
@@ -59,6 +75,9 @@ declare class ServiceWorkerManager {
     private handleActivityUpdate;
     private handleActivityHeartbeat;
     private handleHeartbeat;
+    private checkDomainLimits;
+    private setupMidnightReset;
+    private handleMidnightReset;
 }
 declare const serviceWorkerManager: ServiceWorkerManager;
 //# sourceMappingURL=service-worker.d.ts.map

@@ -205,6 +205,75 @@
       padding: 20px;
     }
 
+    /* Domain Limits Styles */
+    .domain-limits-list {
+      margin-bottom: 16px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .limit-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px;
+      background: #f8f9fa;
+      border: 1px solid #e9ecef;
+      border-radius: 4px;
+      margin-bottom: 4px;
+    }
+
+    .limit-domain {
+      font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+      font-size: 14px;
+      flex: 1;
+    }
+
+    .limit-time {
+      font-weight: 500;
+      color: #667eea;
+      margin-right: 12px;
+    }
+
+    .remove-limit {
+      background: #dc3545;
+      color: white;
+      border: none;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+
+    .remove-limit:hover {
+      background: #c82333;
+    }
+
+    .add-limit-form {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .limit-domain-input {
+      flex: 2;
+      min-width: 150px;
+    }
+
+    .limit-time-input {
+      flex: 1;
+      min-width: 80px;
+      max-width: 100px;
+    }
+
+    .input-label {
+      font-size: 14px;
+      color: #6c757d;
+      white-space: nowrap;
+    }
+
     @media (max-width: 768px) {
       .container {
         padding: 10px;

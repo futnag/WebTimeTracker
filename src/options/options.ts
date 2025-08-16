@@ -102,6 +102,31 @@ class OptionsManager {
       </div>
 
       <div class="settings-section">
+        <h2>Domain Limits</h2>
+        <div class="setting-group">
+          <label>Set daily time limits for specific domains:</label>
+          <div class="domain-limits-list" id="domain-limits-list">
+            ${Object.entries(this.settings.domainLimits).map(([domain, minutes]) => `
+              <div class="limit-item">
+                <span class="limit-domain">${domain}</span>
+                <span class="limit-time">${minutes} minutes</span>
+                <button class="remove-limit" data-domain="${domain}">Remove</button>
+              </div>
+            `).join('')}
+          </div>
+          <div class="add-limit-form">
+            <input type="text" id="new-limit-domain" placeholder="example.com" class="form-control limit-domain-input">
+            <input type="number" id="new-limit-minutes" placeholder="60" min="1" max="1440" class="form-control limit-time-input">
+            <span class="input-label">minutes</span>
+            <button id="add-limit" class="btn btn-primary">Add Limit</button>
+          </div>
+          <div class="help-text">
+            Set daily time limits in minutes. You'll receive warnings at 80%, 90%, and 100% of your limit.
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
         <h2>Language</h2>
         <div class="setting-group">
           <label for="language">Interface Language:</label>
@@ -152,13 +177,36 @@ class OptionsManager {
       }
     });
 
-    // Remove domain (event delegation)
+    // Add limit
+    document.getElementById('add-limit')?.addEventListener('click', () => {
+      this.addDomainLimit();
+    });
+
+    // Add limit on Enter key
+    document.getElementById('new-limit-domain')?.addEventListener('keypress', (event) => {
+      if (event.key === 'Enter') {
+        this.addDomainLimit();
+      }
+    });
+
+    document.getElementById('new-limit-minutes')?.addEventListener('keypress', (event) => {
+      if (event.key === 'Enter') {
+        this.addDomainLimit();
+      }
+    });
+
+    // Remove domain/limit (event delegation)
     document.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
       if (target.classList.contains('remove-domain')) {
         const domain = target.getAttribute('data-domain');
         if (domain) {
           this.removeExcludedDomain(domain);
+        }
+      } else if (target.classList.contains('remove-limit')) {
+        const domain = target.getAttribute('data-domain');
+        if (domain) {
+          this.removeDomainLimit(domain);
         }
       }
     });
@@ -217,6 +265,50 @@ class OptionsManager {
     // Basic domain validation
     const domainRegex = /^[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9]?\.?[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9]$/;
     return domainRegex.test(domain) && domain.includes('.');
+  }
+
+  private addDomainLimit(): void {
+    const domainInput = document.getElementById('new-limit-domain') as HTMLInputElement;
+    const minutesInput = document.getElementById('new-limit-minutes') as HTMLInputElement;
+    
+    if (!domainInput || !minutesInput || !this.settings) return;
+
+    const domain = domainInput.value.trim().toLowerCase();
+    const minutes = parseInt(minutesInput.value.trim());
+
+    if (!domain) {
+      this.showError('Please enter a domain');
+      return;
+    }
+
+    if (!this.isValidDomain(domain)) {
+      this.showError('Please enter a valid domain (e.g., example.com)');
+      return;
+    }
+
+    if (isNaN(minutes) || minutes < 1 || minutes > 1440) {
+      this.showError('Please enter a valid time limit (1-1440 minutes)');
+      return;
+    }
+
+    // Add or update domain limit
+    this.settings.domainLimits[domain] = minutes;
+    domainInput.value = '';
+    minutesInput.value = '';
+    
+    // Refresh UI
+    this.setupUI();
+    this.showSuccess(`Set ${minutes}-minute daily limit for ${domain}`);
+  }
+
+  private removeDomainLimit(domain: string): void {
+    if (!this.settings) return;
+
+    if (this.settings.domainLimits[domain]) {
+      delete this.settings.domainLimits[domain];
+      this.setupUI();
+      this.showSuccess(`Removed time limit for ${domain}`);
+    }
   }
 
   private async resetSettings(): Promise<void> {

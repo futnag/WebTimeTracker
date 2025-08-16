@@ -78,7 +78,7 @@ This implementation plan follows the MVP approach outlined in the requirements, 
 
 ### 5. Basic Limit Management
 
-- [ ] 5.1 Implement basic LimitManager service
+- [x] 5.1 Implement basic LimitManager service
 
   - Create LimitManager class with domain limit checking
   - Implement real-time limit monitoring during tracking
@@ -86,7 +86,7 @@ This implementation plan follows the MVP approach outlined in the requirements, 
   - Create daily limit reset functionality at midnight
   - _Requirements: 21.1, 21.2, 21.3, 21.7_
 
-- [ ] 5.2 Add limit configuration to options page
+- [x] 5.2 Add limit configuration to options page
   - Extend options.html with domain limit settings
   - Implement time input controls (hours/minutes)
   - Add preset limit options (30min, 1hr, 2hr, unlimited)

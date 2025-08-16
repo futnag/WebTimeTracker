@@ -11,15 +11,148 @@ function getDailyStorageKey(date) {
     const dateStr = targetDate.toISOString().split('T')[0];
     return `${STORAGE_KEYS.DAILY_PREFIX}${dateStr}`;
 }
+// Simple LimitManager implementation for Service Worker
+class SimpleLimitManager {
+    constructor() {
+        this.STORAGE_KEY_LIMITS = 'domain_limits';
+        this.STORAGE_KEY_WARNINGS = 'daily_warnings';
+        this.DEFAULT_WARNING_THRESHOLDS = [80, 90, 100];
+        this.warningsSentToday = new Set();
+        this.loadTodaysWarnings();
+    }
+    async checkDomainLimit(domain) {
+        try {
+            const limitMinutes = await this.getDomainLimit(domain);
+            if (limitMinutes === null)
+                return;
+            const currentUsage = await this.getCurrentDomainUsage(domain);
+            const dailyLimit = limitMinutes * 60 * 1000; // Convert to milliseconds
+            const percentageUsed = (currentUsage / dailyLimit) * 100;
+            // Check if we need to send a warning
+            const warningThreshold = this.shouldSendWarning(domain, percentageUsed);
+            if (warningThreshold !== null) {
+                await this.sendLimitWarning(domain, warningThreshold, currentUsage, dailyLimit);
+            }
+        }
+        catch (error) {
+            console.error('Error checking domain limit:', error);
+        }
+    }
+    async getDomainLimit(domain) {
+        try {
+            const result = await chrome.storage.local.get(this.STORAGE_KEY_LIMITS);
+            const limits = result[this.STORAGE_KEY_LIMITS] || {};
+            return limits[domain] || null;
+        }
+        catch (error) {
+            console.error('Error getting domain limit:', error);
+            return null;
+        }
+    }
+    async getCurrentDomainUsage(domain) {
+        try {
+            const today = new Date().toISOString().split('T')[0];
+            const storageKey = `timetrack_daily_${today}`;
+            const result = await chrome.storage.local.get(storageKey);
+            const dailyData = result[storageKey];
+            if (!dailyData || !dailyData.domains) {
+                return 0;
+            }
+            return dailyData.domains[domain] || 0;
+        }
+        catch (error) {
+            console.error('Error getting current domain usage:', error);
+            return 0;
+        }
+    }
+    shouldSendWarning(domain, percentageUsed) {
+        const warningKey = (threshold) => `${domain}_${threshold}`;
+        for (const threshold of this.DEFAULT_WARNING_THRESHOLDS) {
+            if (percentageUsed >= threshold && !this.warningsSentToday.has(warningKey(threshold))) {
+                this.warningsSentToday.add(warningKey(threshold));
+                this.saveTodaysWarnings();
+                return threshold;
+            }
+        }
+        return null;
+    }
+    async sendLimitWarning(domain, threshold, currentUsage, dailyLimit) {
+        try {
+            const timeRemaining = Math.max(0, dailyLimit - currentUsage);
+            const isOverLimit = currentUsage >= dailyLimit;
+            let title;
+            let message;
+            if (isOverLimit) {
+                title = `⛔ Time Limit Exceeded`;
+                message = `You've exceeded your daily limit for ${domain}.`;
+            }
+            else {
+                title = `⚠️ Time Limit Warning (${threshold}%)`;
+                message = `You've used ${threshold}% of your daily limit for ${domain}.`;
+            }
+            // Try to send browser notification
+            try {
+                await chrome.notifications.create({
+                    type: 'basic',
+                    iconUrl: 'icons/icon-48.png',
+                    title,
+                    message
+                });
+            }
+            catch (notificationError) {
+                console.log('Browser notifications not available');
+            }
+            console.warn(`LimitManager Warning: ${title} - ${message}`);
+        }
+        catch (error) {
+            console.error('Error sending limit warning:', error);
+        }
+    }
+    async loadTodaysWarnings() {
+        try {
+            const result = await chrome.storage.local.get(this.STORAGE_KEY_WARNINGS);
+            const warnings = result[this.STORAGE_KEY_WARNINGS] || [];
+            this.warningsSentToday = new Set(warnings);
+        }
+        catch (error) {
+            console.error('Error loading today\'s warnings:', error);
+            this.warningsSentToday = new Set();
+        }
+    }
+    async saveTodaysWarnings() {
+        try {
+            await chrome.storage.local.set({
+                [this.STORAGE_KEY_WARNINGS]: Array.from(this.warningsSentToday)
+            });
+        }
+        catch (error) {
+            console.error('Error saving today\'s warnings:', error);
+        }
+    }
+    async resetDailyLimits() {
+        try {
+            this.warningsSentToday.clear();
+            await chrome.storage.local.set({
+                [this.STORAGE_KEY_WARNINGS]: []
+            });
+            console.log('Daily limits reset');
+        }
+        catch (error) {
+            console.error('Error resetting daily limits:', error);
+        }
+    }
+}
 class ServiceWorkerManager {
     constructor() {
         this.currentTab = null;
         this.heartbeatAlarmName = 'heartbeat';
         this.HEARTBEAT_INTERVAL = 1; // 1 minute
         this.trackingStartTime = null;
+        this.limitManager = new SimpleLimitManager();
         this.setupEventListeners();
         this.setupHeartbeat();
         this.restoreState();
+        this.setupMidnightReset();
     }
     setupEventListeners() {
         // Tab activation (switching to a different tab)
@@ -48,10 +181,13 @@ class ServiceWorkerManager {
                 this.handleBrowserFocusGained(windowId);
             }
         });
-        // Alarm listener for heartbeat
+        // Alarm listener for heartbeat and midnight reset
         chrome.alarms.onAlarm.addListener((alarm) => {
             if (alarm.name === this.heartbeatAlarmName) {
                 this.handleHeartbeat();
+            }
+            else if (alarm.name === 'midnight_reset') {
+                this.handleMidnightReset();
             }
         });
         // Message listener for content script communication
@@ -215,6 +351,8 @@ class ServiceWorkerManager {
             dailyData.totalTime += entry.duration;
             dailyData.domains[entry.domain] = (dailyData.domains[entry.domain] || 0) + entry.duration;
             await chrome.storage.local.set({ [storageKey]: dailyData });
+            // Check domain limits after saving
+            await this.checkDomainLimits(entry.domain);
         }
         catch (error) {
             console.error('Error saving time entry:', error);
@@ -349,6 +487,32 @@ class ServiceWorkerManager {
         }
         catch (error) {
             console.error('Error in heartbeat:', error);
+        }
+    }
+    async checkDomainLimits(domain) {
+        await this.limitManager.checkDomainLimit(domain);
+    }
+    setupMidnightReset() {
+        // Calculate time until next midnight
+        const now = new Date();
+        const tomorrow = new Date(now);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        tomorrow.setHours(0, 0, 0, 0);
+        const msUntilMidnight = tomorrow.getTime() - now.getTime();
+        const minutesUntilMidnight = Math.ceil(msUntilMidnight / (1000 * 60));
+        // Set alarm for midnight reset
+        chrome.alarms.create('midnight_reset', {
+            delayInMinutes: minutesUntilMidnight,
+            periodInMinutes: 24 * 60 // Repeat every 24 hours
+        });
+    }
+    async handleMidnightReset() {
+        try {
+            await this.limitManager.resetDailyLimits();
+            console.log('ServiceWorker: Daily limits reset at midnight');
+        }
+        catch (error) {
+            console.error('Error handling midnight reset:', error);
         }
     }
 }

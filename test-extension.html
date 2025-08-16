@@ -93,6 +93,7 @@
         <button class="test-button" onclick="testStorageManager()">Test Storage Manager</button>
         <button class="test-button" onclick="testServiceWorkerCommunication()">Test Service Worker</button>
         <button class="test-button" onclick="generateTestData()">Generate Test Data</button>
+        <button class="test-button" onclick="testLimitManager()">Test Limit Manager</button>
         <button class="test-button" onclick="clearTestData()">Clear Test Data</button>
         
         <div id="test-results" class="test-result"></div>
@@ -259,6 +260,45 @@
             }
         }
 
+        async function testLimitManager() {
+            logResult('Testing Limit Manager...', 'info');
+            
+            try {
+                if (typeof chrome === 'undefined' || !chrome.storage) {
+                    logResult('❌ Chrome storage API not available', 'error');
+                    return;
+                }
+                
+                // Test setting domain limits
+                const testLimits = {
+                    'github.com': 120,      // 2 hours
+                    'youtube.com': 60,      // 1 hour
+                    'twitter.com': 30       // 30 minutes
+                };
+                
+                await chrome.storage.local.set({
+                    'domain_limits': testLimits
+                });
+                
+                logResult('✅ Test domain limits set', 'success');
+                logResult(`Set limits: ${Object.entries(testLimits).map(([d, m]) => `${d}=${m}m`).join(', ')}`, 'info');
+                
+                // Test limit checking
+                const result = await chrome.storage.local.get('domain_limits');
+                if (result.domain_limits) {
+                    logResult('✅ Domain limits retrieved successfully', 'success');
+                    logResult(`Retrieved: ${JSON.stringify(result.domain_limits)}`, 'info');
+                } else {
+                    logResult('❌ Failed to retrieve domain limits', 'error');
+                }
+                
+                logResult('ℹ️ Check popup and options page to see limit functionality', 'info');
+                
+            } catch (error) {
+                logResult(`❌ Limit Manager test failed: ${error.message}`, 'error');
+            }
+        }
+
         async function clearTestData() {
             logResult('Clearing test data...', 'info');
             
@@ -270,7 +310,10 @@
                 
                 const allData = await chrome.storage.local.get(null);
                 const keysToRemove = Object.keys(allData).filter(key => 
-                    key.startsWith('timetrack_daily_') || key === 'test_key'
+                    key.startsWith('timetrack_daily_') || 
+                    key === 'test_key' || 
+                    key === 'domain_limits' ||
+                    key === 'daily_warnings'
                 );
                 
                 if (keysToRemove.length > 0) {

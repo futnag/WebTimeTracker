@@ -15,6 +15,8 @@ declare class OptionsManager {
     private addExcludedDomain;
     private removeExcludedDomain;
     private isValidDomain;
+    private addDomainLimit;
+    private removeDomainLimit;
     private resetSettings;
     private showSuccess;
     private showError;

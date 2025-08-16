@@ -52,7 +52,7 @@ class PopupManager {
       // Get today's usage data
       const today = new Date().toISOString().split('T')[0];
       const storageKey = `timetrack_daily_${today}`;
-      const result = await chrome.storage.local.get(storageKey);
+      const result = await chrome.storage.local.get([storageKey, 'domain_limits']);
       const dailyData: DailyUsage = result[storageKey] || {
         date: today,
         totalTime: 0,
@@ -60,11 +60,14 @@ class PopupManager {
         entries: []
       };
 
+      // Get domain limits
+      const domainLimits = result['domain_limits'] || {};
+
       // Get current session info
       const currentSession = await this.getCurrentSession();
 
       // Display the data
-      this.displayStats(dailyData, currentSession);
+      this.displayStats(dailyData, currentSession, domainLimits);
     } catch (error) {
       console.error('Error loading stats:', error);
       this.showError('Failed to load statistics');
@@ -87,7 +90,7 @@ class PopupManager {
     }
   }
 
-  private displayStats(dailyData: DailyUsage, currentSession: CurrentSession): void {
+  private displayStats(dailyData: DailyUsage, currentSession: CurrentSession, domainLimits: Record<string, number> = {}): void {
     const statsContainer = document.getElementById('stats');
     if (!statsContainer) return;
 
@@ -160,13 +163,30 @@ class PopupManager {
         <h3>Top Domains</h3>
         ${topDomains.length > 0 ? `
           <div class="domain-list">
-            ${topDomains.map(([domain, time], index) => `
-              <div class="domain-item">
-                <span class="rank">${index + 1}.</span>
-                <span class="domain-name">${domain}</span>
-                <span class="domain-time">${this.formatDuration(time)}</span>
-              </div>
-            `).join('')}
+            ${topDomains.map(([domain, time], index) => {
+              const limitMinutes = domainLimits[domain];
+              const limitMs = limitMinutes ? limitMinutes * 60 * 1000 : null;
+              const percentage = limitMs ? Math.min(100, (time / limitMs) * 100) : 0;
+              const isOverLimit = limitMs && time >= limitMs;
+              
+              return `
+                <div class="domain-item ${isOverLimit ? 'over-limit' : ''}">
+                  <span class="rank">${index + 1}.</span>
+                  <span class="domain-name">${domain}</span>
+                  <div class="domain-stats">
+                    <span class="domain-time">${this.formatDuration(time)}</span>
+                    ${limitMs ? `
+                      <div class="limit-info">
+                        <div class="limit-bar">
+                          <div class="limit-progress" style="width: ${Math.min(100, percentage)}%"></div>
+                        </div>
+                        <span class="limit-text">${Math.round(percentage)}% of ${limitMinutes}m</span>
+                      </div>
+                    ` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
           </div>
         ` : `
           <div class="no-data">No data for today</div>
